@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description"
+        content="Retro ASCII-styled map navigation terminal — 1990s CRT aesthetic over real world maps">
+    <title>RETRO//MAP — ASCII NAVIGATION TERMINAL v2.1</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- CRT Screen Effects -->
+    <div class="scanlines"></div>
+    <div class="crt-overlay"></div>
+    <div class="vignette"></div>
+
+    <!-- Boot Sequence -->
+    <div id="boot-screen" class="boot-screen">
+        <pre id="boot-text" class="boot-text"></pre>
+    </div>
+
+    <!-- Main App -->
+    <div id="app" class="app hidden">
+
+        <!-- Top Terminal Bar -->
+        <header class="terminal-bar">
+            <div class="terminal-bar-left">
+                <span class="logo-text">
+                    ██▀▄ █▀▀ ▀█▀ █▀▄ █▀█ // █▄█ █▀█ █▀█
+                </span>
+                <span class="sys-label">NAV TERMINAL v2.1</span>
+            </div>
+            <div class="terminal-bar-center">
+                <span class="status-dot pulse"></span>
+                <span id="status-text">SYSTEM ONLINE</span>
+            </div>
+            <div class="terminal-bar-right">
+                <span id="clock">00:00:00</span>
+                <span class="separator">│</span>
+                <span id="date-display">0000/00/00</span>
+            </div>
+        </header>
+
+        <!-- Command Input Bar -->
+        <div class="command-bar">
+            <span class="prompt">root@retromap:~$</span>
+            <span class="cmd-label">LOCATE</span>
+            <input type="text" id="search-input" class="search-input"
+                placeholder="ENTER COORDINATES OR LOCATION NAME..." autocomplete="off" spellcheck="false">
+            <button id="search-btn" class="cmd-btn">[EXECUTE]</button>
+            <button id="locate-btn" class="cmd-btn">[MY_POS]</button>
+            <div class="cmd-modes">
+                <button class="mode-btn active" data-mode="streets" id="mode-streets">[STREETS]</button>
+                <button class="mode-btn" data-mode="satellite" id="mode-satellite">[VOYAGER]</button>
+                <button class="mode-btn" data-mode="topo" id="mode-topo">[DARK]</button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+
+            <!-- Left Sidebar -->
+            <aside class="sidebar sidebar-left" id="sidebar-left">
+                <div class="panel">
+                    <div class="panel-header">┌─── COORDINATES ───┐</div>
+                    <div class="panel-body">
+                        <div class="coord-row">
+                            <span class="label">LAT:</span>
+                            <span id="lat-display" class="value highlight">0.000000</span>
+                        </div>
+                        <div class="coord-row">
+                            <span class="label">LNG:</span>
+                            <span id="lng-display" class="value highlight">0.000000</span>
+                        </div>
+                        <div class="coord-row">
+                            <span class="label">ZOOM:</span>
+                            <span id="zoom-display" class="value highlight">13</span>
+                        </div>
+                        <div class="coord-row">
+                            <span class="label">SCALE:</span>
+                            <span id="scale-display" class="value">1:50000</span>
+                        </div>
+                    </div>
+                    <div class="panel-footer">└───────────────────┘</div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">┌──── ROUTING ──────┐</div>
+                    <div class="panel-body">
+                        <div class="coord-row">
+                            <span class="label">FROM:</span>
+                        </div>
+                        <input type="text" id="route-from" class="route-input" placeholder="ORIGIN..." autocomplete="off" spellcheck="false">
+                        <div class="coord-row" style="margin-top:4px">
+                            <span class="label">TO:</span>
+                        </div>
+                        <input type="text" id="route-to" class="route-input" placeholder="DESTINATION..." autocomplete="off" spellcheck="false">
+                        <div style="display:flex;gap:4px;margin-top:6px">
+                            <button id="route-btn" class="cmd-btn" style="flex:1">[ROUTE]</button>
+                            <button id="route-clear-btn" class="cmd-btn">[CLR]</button>
+                        </div>
+                        <div id="route-result" class="route-result"></div>
+                    </div>
+                    <div class="panel-footer">└───────────────────┘</div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">┌── CROSSHAIR ────┐</div>
+                    <div class="panel-body">
+                        <pre class="crosshair-ascii" id="crosshair-art">
+      │
+      │
+ ─────┼─────
+      │
+      │</pre>
+                    </div>
+                    <div class="panel-footer">└───────────────────┘</div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">┌── SAVED MARKERS ──┐</div>
+                    <div class="panel-body">
+                        <div id="markers-list" class="markers-list">
+                            <div class="empty-msg">NO MARKERS SET</div>
+                        </div>
+                        <button id="drop-marker-btn" class="cmd-btn full-width">[DROP MARKER]</button>
+                    </div>
+                    <div class="panel-footer">└───────────────────┘</div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">┌──── DISTANCE ─────┐</div>
+                    <div class="panel-body">
+                        <div class="coord-row">
+                            <span class="label">MODE:</span>
+                            <span id="measure-mode" class="value">OFF</span>
+                        </div>
+                        <div class="coord-row">
+                            <span class="label">DIST:</span>
+                            <span id="measure-dist" class="value highlight">0.00 km</span>
+                        </div>
+                        <button id="measure-btn" class="cmd-btn full-width">[MEASURE]</button>
+                    </div>
+                    <div class="panel-footer">└───────────────────┘</div>
+                </div>
+            </aside>
+
+            <!-- Map Container -->
+            <div class="map-wrapper">
+                <div id="map" class="map-container"></div>
+                <!-- Map crosshair overlay -->
+                <div class="map-crosshair">
+                    <div class="crosshair-h"></div>
+                    <div class="crosshair-v"></div>
+                    <div class="crosshair-dot"></div>
+                </div>
+                <!-- Zoom indicator -->
+                <div class="zoom-indicator" id="zoom-indicator">
+                    <span>ZOOM: <span id="zoom-val">13</span></span>
+                </div>
+            </div>
+
+            <!-- Right Sidebar -->
+            <aside class="sidebar sidebar-right" id="sidebar-right">
+                <div class="panel">
+                    <div class="panel-header">┌── LOCATION INFO ──┐</div>
+                    <div class="panel-body">
+                        <div id="location-info" class="location-info">
+                            <div class="info-row"><span class="label">NAME:</span><span id="loc-name"
+                                    class="value">---</span></div>
+                            <div class="info-row"><span class="label">TYPE:</span><span id="loc-type"
+                                    class="value">---</span></div>
+                            <div class="info-row"><span class="label">REGION:</span><span id="loc-region"
+                                    class="value">---</span></div>
+                            <div class="info-row"><span class="label">COUNTRY:</span><span id="loc-country"
+                                    class="value">---</span></div>
+                        </div>
+                    </div>
+                    <div class="panel-footer">└───────────────────┘</div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">┌─── SYSTEM LOG ────┐</div>
+                    <div class="panel-body">
+                        <div id="system-log" class="system-log"></div>
+                    </div>
+                    <div class="panel-footer">└───────────────────┘</div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">┌── QUICK ACCESS ───┐</div>
+                    <div class="panel-body quick-links">
+                        <button class="quick-btn" data-lat="48.8566" data-lng="2.3522" data-name="PARIS">▸
+                            PARIS</button>
+                        <button class="quick-btn" data-lat="40.7128" data-lng="-74.0060" data-name="NEW YORK">▸ NEW
+                            YORK</button>
+                        <button class="quick-btn" data-lat="35.6762" data-lng="139.6503" data-name="TOKYO">▸
+                            TOKYO</button>
+                        <button class="quick-btn" data-lat="51.5074" data-lng="-0.1278" data-name="LONDON">▸
+                            LONDON</button>
+                        <button class="quick-btn" data-lat="28.6139" data-lng="77.2090" data-name="NEW DELHI">▸ NEW
+                            DELHI</button>
+                        <button class="quick-btn" data-lat="-33.8688" data-lng="151.2093" data-name="SYDNEY">▸
+                            SYDNEY</button>
+                        <button class="quick-btn" data-lat="55.7558" data-lng="37.6173" data-name="MOSCOW">▸
+                            MOSCOW</button>
+                        <button class="quick-btn" data-lat="-22.9068" data-lng="-43.1729" data-name="RIO">▸ RIO DE
+                            JANEIRO</button>
+                    </div>
+                    <div class="panel-footer">└───────────────────┘</div>
+                </div>
+            </aside>
+        </div>
+
+        <!-- Bottom Status Bar -->
+        <footer class="status-bar">
+            <div class="status-left">
+                <span>TILE SERVER: <span id="tile-status" class="highlight">CONNECTED</span></span>
+                <span class="separator">│</span>
+                <span>LATENCY: <span id="latency" class="highlight">--</span>ms</span>
+                <span class="separator">│</span>
+                <span>TILES LOADED: <span id="tiles-loaded" class="highlight">0</span></span>
+            </div>
+            <div class="status-center">
+                <span>═══ (C) 1993 RETROMAP SYSTEMS INC. ═══ ALL RIGHTS RESERVED ═══ CLASSIFIED ═══</span>
+            </div>
+            <div class="status-right">
+                <span>MEM: <span id="mem-usage" class="highlight">0</span>KB</span>
+                <span class="separator">│</span>
+                <span>MOUSE: <span id="mouse-pos" class="highlight">0,0</span></span>
+            </div>
+        </footer>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="app.js"></script>
+</body>
+
+</html>
